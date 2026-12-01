@@ -16,21 +16,21 @@ const MainLayout = () => {
                 <Outlet />
             </main>
 
-            {/* 3. The Bottom Navigation (unchanged) */}
+           {/* 3. The Bottom Navigation */}
             <nav className="bottom-nav">
-                <NavLink to="/dashboard" className="nav-link">
+                <NavLink to="/dashboard" className="nav-link" onClick={(e) => { if (window.__sj10UnsavedGuard?.('/dashboard')) e.preventDefault(); }}>
                     <span className="nav-icon">🏠</span>
                     <span className="nav-text">Home</span>
                 </NavLink>
-                <NavLink to="/tools" className="nav-link">
+                <NavLink to="/tools" className="nav-link" onClick={(e) => { if (window.__sj10UnsavedGuard?.('/tools')) e.preventDefault(); }}>
                     <span className="nav-icon">⚙️</span>
                     <span className="nav-text">Tools</span>
                 </NavLink>
-                <NavLink to="/sj10-university" className="nav-link">
+                <NavLink to="/sj10-university" className="nav-link" onClick={(e) => { if (window.__sj10UnsavedGuard?.('/sj10-university')) e.preventDefault(); }}>
                     <span className="nav-icon">🎓</span>
                     <span className="nav-text">University</span>
                 </NavLink>
-                <NavLink to="/account" className="nav-link">
+                <NavLink to="/account" className="nav-link" onClick={(e) => { if (window.__sj10UnsavedGuard?.('/account')) e.preventDefault(); }}>
                     <span className="nav-icon">👤</span>
                     <span className="nav-text">Account</span>
                 </NavLink>

@@ -37,9 +37,9 @@ const TopHeader = () => {
             </div>
 
             <div className="header-right">
-                <div 
+               <div 
                     className="header-profile-wrapper" 
-                    onClick={() => navigate('/account')}
+                    onClick={() => { if (!window.__sj10UnsavedGuard?.('/account')) navigate('/account'); }}
                     title="Go to Account"
                 >
                     <span className="header-username">{profile?.full_name?.split(' ')[0]}</span>
