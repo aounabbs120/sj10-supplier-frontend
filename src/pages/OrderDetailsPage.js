@@ -2,16 +2,16 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-    ArrowLeft, MapPin, Copy, CheckCircle, Truck, Package, Lock, 
-    BarChart2, User as UserIcon, Calendar, Printer, AlertCircle, 
-    Clock, XCircle, X, ShieldAlert 
+import {
+    ArrowLeft, MapPin, Copy, CheckCircle, Truck, Package, Lock,
+    BarChart2, User as UserIcon, Calendar, Printer, AlertCircle,
+    Clock, XCircle, X, ShieldAlert, Store, TrendingUp
 } from 'lucide-react';
 import supplierService from '../services/supplierService';
 import PaymentModal from '../components/PaymentModal';
 import CourierDropdown from '../components/CourierDropdown';
 import { validateTrackingNumber, getCourierExample } from '../utils/trackingValidator';
-import axios from 'axios'; // 🟢 Import axios for safe fallback
+import axios from 'axios';
 import './OrderDetailsPage.css';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'https://sj1osupplierbackend1.vercel.app';
@@ -42,7 +42,6 @@ const OrderDetailsPage = () => {
     const { orderId } = useParams();
     const navigate = useNavigate();
 
-    // SWR CACHING
     const [order, setOrder] = useState(() => {
         const cached = localStorage.getItem(`swr_order_detail_${orderId}`);
         return cached ? JSON.parse(cached) : null;
@@ -57,24 +56,21 @@ const OrderDetailsPage = () => {
     const [trackingError, setTrackingError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // 🟢 MAIN ORDER CANCEL MODAL STATES
     const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
     const [selectedReason, setSelectedReason] = useState(CANCEL_REASONS[0]);
     const [isCancelling, setIsCancelling] = useState(false);
-    
-    // 🟢 SINGLE ITEM CANCEL MODAL STATES
+
     const [isItemCancelModalOpen, setIsItemCancelModalOpen] = useState(false);
     const [selectedItemId, setSelectedItemId] = useState(null);
 
-    // --- STRICT DB VALUE AGGREGATION ---
     const dbTotals = useMemo(() => {
         if (!order || !order.order_items) return { products: 0, profit: 0, commission: 0, supplierFixedFee: 0 };
-        
+
         return order.order_items.reduce((acc, item) => {
-            // Sirf active items ka total calculate karein
             if (item.commission_status !== 'cancelled') {
-                acc.products += (parseFloat(item.price_at_purchase) || 0) * item.quantity;
-                acc.profit += parseFloat(item.profit) || 0; 
+                const qty = Number(item.quantity) || 1;
+                acc.products += (parseFloat(item.price_at_purchase) || 0) * qty;
+                acc.profit += (parseFloat(item.profit) || 0) * qty;
                 acc.commission += parseFloat(item.system_commission) || 0;
                 acc.supplierFixedFee += parseFloat(item.supplier_fixed_fee) || 0;
             }
@@ -84,8 +80,8 @@ const OrderDetailsPage = () => {
 
     const isPendingWhatsApp = useMemo(() => {
         if (!order || !order.order_details) return false;
-        return order.order_details.confirmation_status === 'pending_whatsapp' || 
-               order.order_details.is_pending_whatsapp === true;
+        return order.order_details.confirmation_status === 'pending_whatsapp' ||
+            order.order_details.is_pending_whatsapp === true;
     }, [order]);
 
     const isTrackable = useMemo(() => {
@@ -121,8 +117,8 @@ const OrderDetailsPage = () => {
         } finally {
             setIsPageLoading(false);
         }
-    }, [orderId, order]);
-    
+    }, [orderId]);
+
     useEffect(() => {
         fetchOrderDetails();
     }, [fetchOrderDetails]);
@@ -133,7 +129,6 @@ const OrderDetailsPage = () => {
         setTimeout(() => setCopyState({}), 2000);
     };
 
-    // 🟢 DISPATCH HANDLER
     const handleDispatch = async (e) => {
         e.preventDefault();
         if (isPendingWhatsApp) {
@@ -169,7 +164,6 @@ const OrderDetailsPage = () => {
         setTrackingError(newTrackingNumber ? (validation.isValid ? '' : validation.message) : '');
     };
 
-    // 🟢 SUPPLIER CANCEL ORDER HANDLER (FULL PACKAGE)
     const handleCancelOrderSubmit = async (e) => {
         e.preventDefault();
         if (!selectedReason) return alert("Please select a cancellation reason.");
@@ -193,7 +187,6 @@ const OrderDetailsPage = () => {
         }
     };
 
-    // 🟢 SUPPLIER CANCEL SINGLE ITEM HANDLER
     const handleCancelItemSubmit = async (e) => {
         e.preventDefault();
         if (!selectedReason || !selectedItemId) return alert("Please select a cancellation reason.");
@@ -203,7 +196,6 @@ const OrderDetailsPage = () => {
             if (supplierService.cancelSingleItem) {
                 await supplierService.cancelSingleItem(orderId, selectedItemId, selectedReason);
             } else {
-                // Direct Axios Fallback (In case service is missing)
                 await axios.put(`${API_BASE_URL}/api/orders/${orderId}/items/${selectedItemId}/cancel`, { reason: selectedReason }, {
                     headers: { Authorization: `Bearer ${localStorage.getItem('supplierToken')}` }
                 });
@@ -225,14 +217,18 @@ const OrderDetailsPage = () => {
             <p>Syncing logistics data...</p>
         </div>
     );
-    
+
     if (error && !order) return <div className="error-state">{error}</div>;
     if (!order) return <div className="error-state">Order not found.</div>;
-    
+
     const { order_details = {}, order_items = [], shipment_details = {}, is_locked, unpaid_commission } = order;
-    const isOrderNew = shipment_details.is_seen === 0; 
+    const isOrderNew = shipment_details.is_seen === 0;
     const isAccountLocked = is_locked || false;
-    
+
+    const isResellerOrder = order_details.is_reseller === true || order_details.is_reseller === 1;
+    const resellerName = order_details.reseller_name || order_details.reseller_brand_name || 'Reseller Partner';
+    const resellerBrand = order_details.reseller_brand_name || resellerName;
+
     const currentStatusLower = (shipment_details.current_status || order_details.status || '').toLowerCase();
     const isOrderCancelled = currentStatusLower === 'cancelled' || currentStatusLower === 'auto_cancelled';
     const isOrderProcessing = currentStatusLower === 'processing' || currentStatusLower === 'pending_confirmation';
@@ -242,7 +238,6 @@ const OrderDetailsPage = () => {
     const DB_DELIVERY_FEE = parseFloat(order_details.total_delivery_charge) || 0;
     const cancellationReason = shipment_details.cancellation_reason || order_details.cancellation_reason;
 
-    // 🟢 Active Items Count Logic (Checks if > 1 item is active)
     const activeItemsCount = order_items.filter(item => item.commission_status !== 'cancelled').length;
     const canShowItemCancelBtn = activeItemsCount > 1;
 
@@ -252,13 +247,12 @@ const OrderDetailsPage = () => {
     };
 
     return (
-        <motion.div 
+        <motion.div
             className="order-details-page"
             variants={pageTransitionVariants}
             initial="initial"
             animate="animate"
         >
-            {/* 🔴 CANCELLED ORDER BANNER */}
             {isOrderCancelled && (
                 <div className="cancelled-alert-banner">
                     <AlertCircle size={22} color="#dc2626" />
@@ -269,19 +263,38 @@ const OrderDetailsPage = () => {
                 </div>
             )}
 
-            {/* HEADER */}
+            {isResellerOrder && (
+                <div className="reseller-detail-banner">
+                    <div className="reseller-banner-left">
+                        <span className="reseller-banner-tag"><Store size={12} /> RESELLER ORDER</span>
+                        <div>
+                            <strong>Reseller: {resellerName}{resellerBrand && resellerBrand !== resellerName ? ` (${resellerBrand})` : ''}</strong>
+                            <span>
+                                WhatsApp notifications (Dispatch, Out for Delivery, Delivered, Cancelled) automatically go to the Reseller — NOT the end-customer.
+                            </span>
+                        </div>
+                    </div>
+                    {dbTotals.profit > 0 && (
+                        <div className="reseller-banner-profit">
+                            <small>Reseller Profit</small>
+                            <strong><TrendingUp size={14} /> + PKR {Math.round(dbTotals.profit).toLocaleString()}</strong>
+                        </div>
+                    )}
+                </div>
+            )}
+
             <div className="od-header">
                 <button className="back-btn" onClick={() => navigate('/orders')}>
                     <ArrowLeft size={18} /> Back to Orders
                 </button>
-                
+
                 <div className="od-title-group">
                     <h1>Order #{order_details.id.substring(0, 8).toUpperCase()}</h1>
                     {isOrderNew && <span className="new-tag-detail">NEW</span>}
-                    
+
                     {isPendingWhatsApp ? (
                         <span className="status-badge-lg status-pending-wa">
-                            <Clock size={13} style={{ display: 'inline', marginRight: 4 }} /> 
+                            <Clock size={13} style={{ display: 'inline', marginRight: 4 }} />
                             Awaiting Customer WhatsApp Reply
                         </span>
                     ) : (
@@ -292,27 +305,23 @@ const OrderDetailsPage = () => {
                 </div>
 
                 <div className="od-meta">
-                    <span><Calendar size={14}/> {new Date(order_details.created_at).toLocaleString()}</span>
-                    
+                    <span><Calendar size={14} /> {new Date(order_details.created_at).toLocaleString()}</span>
+
                     <div className="od-header-actions-group">
                         <button className="print-btn" onClick={() => navigate('/orders/invoice', { state: { order } })}>
-                            <Printer size={14}/> Print Invoice
+                            <Printer size={14} /> Print Invoice
                         </button>
 
-                        {/* 🟢 RED CANCEL ORDER BUTTON (For Full Package) */}
                         {!isOrderCancelled && activeItemsCount > 0 && (
                             <button className="cancel-order-header-btn" onClick={() => setIsCancelModalOpen(true)}>
-                                <XCircle size={14}/> Cancel Order
+                                <XCircle size={14} /> Cancel Order
                             </button>
                         )}
                     </div>
                 </div>
             </div>
 
-            {/* MAIN GRID */}
             <div className="od-grid">
-                
-                {/* LEFT: PRODUCTS & BILLING */}
                 <div className="od-col-main">
                     <div className="od-card">
                         <div className="card-header">
@@ -325,85 +334,87 @@ const OrderDetailsPage = () => {
                                 const productTitle = item.product_details?.title || 'N/A';
                                 const productSKU = item.product_details?.sku || 'N/A';
                                 const isItemCancelled = item.commission_status === 'cancelled';
-                                
+
                                 return (
-                                <div 
-                                    key={item.id} 
-                                    className="od-product-item"
-                                    style={isItemCancelled ? { opacity: 0.5, filter: 'grayscale(100%)', background: '#f8fafc', padding: '10px', borderRadius: '12px', border: '1px dashed #cbd5e1' } : {}}
-                                >
-                                    <div className="od-prod-img-box">
-                                        <img src={item.product_details?.image || 'https://via.placeholder.com/70'} alt={productTitle} />
-                                    </div>
-                                    <div className="od-prod-info">
-                                        <div className="info-line-copyable">
-                                            <h4 style={isItemCancelled ? { textDecoration: 'line-through', color: '#64748b' } : {}}>{productTitle}</h4>
-                                            {!isItemCancelled && (
-                                                <button className="copy-icon-btn-sm" onClick={() => handleCopy(productTitle, `title-${item.id}`)}>
-                                                    {copyState[`title-${item.id}`] ? <CheckCircle size={14}/> : <Copy size={14}/>}
-                                                </button>
-                                            )}
+                                    <div
+                                        key={item.id}
+                                        className="od-product-item"
+                                        style={isItemCancelled ? { opacity: 0.5, filter: 'grayscale(100%)', background: '#f8fafc', padding: '10px', borderRadius: '12px', border: '1px dashed #cbd5e1' } : {}}
+                                    >
+                                        <div className="od-prod-img-box">
+                                            <img src={item.product_details?.image || 'https://via.placeholder.com/70'} alt={productTitle} />
                                         </div>
-                                        <div className="od-prod-meta">
+                                        <div className="od-prod-info">
                                             <div className="info-line-copyable">
-                                                <span>SKU: {productSKU}</span>
+                                                <h4 style={isItemCancelled ? { textDecoration: 'line-through', color: '#64748b' } : {}}>{productTitle}</h4>
                                                 {!isItemCancelled && (
-                                                    <button className="copy-icon-btn-sm" onClick={() => handleCopy(productSKU, `sku-${item.id}`)}>
-                                                        {copyState[`sku-${item.id}`] ? <CheckCircle size={14}/> : <Copy size={14}/>}
+                                                    <button className="copy-icon-btn-sm" onClick={() => handleCopy(productTitle, `title-${item.id}`)}>
+                                                        {copyState[`title-${item.id}`] ? <CheckCircle size={14} /> : <Copy size={14} />}
                                                     </button>
                                                 )}
                                             </div>
-                                            {Object.keys(options).length > 0 && Object.entries(options).map(([key, value]) => (
-                                                <span key={key}>{key.charAt(0).toUpperCase() + key.slice(1)}: <strong>{String(value)}</strong></span>
-                                            ))}
+                                            <div className="od-prod-meta">
+                                                <div className="info-line-copyable">
+                                                    <span>SKU: {productSKU}</span>
+                                                    {!isItemCancelled && (
+                                                        <button className="copy-icon-btn-sm" onClick={() => handleCopy(productSKU, `sku-${item.id}`)}>
+                                                            {copyState[`sku-${item.id}`] ? <CheckCircle size={14} /> : <Copy size={14} />}
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                {Object.keys(options).length > 0 && Object.entries(options).map(([key, value]) => (
+                                                    <span key={key}>{key.charAt(0).toUpperCase() + key.slice(1)}: <strong>{String(value)}</strong></span>
+                                                ))}
+                                            </div>
+
+                                            {isItemCancelled && (
+                                                <div style={{ marginTop: '6px', fontSize: '11px', color: '#dc2626', fontWeight: 800 }}>
+                                                    ❌ ITEM CANCELLED
+                                                </div>
+                                            )}
                                         </div>
 
-                                        {/* 🔴 ITEM CANCELLED BADGE */}
-                                        {isItemCancelled && (
-                                            <div style={{ marginTop: '6px', fontSize: '11px', color: '#dc2626', fontWeight: 800 }}>
-                                                ❌ ITEM CANCELLED
-                                            </div>
-                                        )}
-                                    </div>
-                                    
-                                    <div className="od-prod-pricing" style={{ textAlign: 'right' }}>
-                                        <div className="qty-badge">x {item.quantity}</div>
-                                        <span 
-                                            className="price" 
-                                            style={isItemCancelled ? { textDecoration: 'line-through', color: '#94a3b8' } : {}}
-                                        >
-                                            PKR {(item.price_at_purchase * item.quantity).toLocaleString()}
-                                        </span>
-                                        
-                                        {/* 🟢 BEAUTIFUL ANIMATED CANCEL ITEM BUTTON (Only shows if >1 active items) */}
-                                        {!isOrderCancelled && !isItemCancelled && !isPendingWhatsApp && !['dispatched', 'in_transit', 'out_for_delivery', 'delivered'].includes(currentStatusLower) && canShowItemCancelBtn && (
-                                            <motion.button 
-                                                whileHover={{ scale: 1.05, backgroundColor: '#fca5a5', color: '#7f1d1d' }}
-                                                whileTap={{ scale: 0.95 }}
-                                                onClick={() => { setSelectedItemId(item.id); setIsItemCancelModalOpen(true); }}
-                                                style={{
-                                                    display: 'flex', alignItems: 'center', gap: '5px', marginTop: '10px',
-                                                    background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626',
-                                                    padding: '6px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer',
-                                                    transition: 'background 0.2s'
-                                                }}
+                                        <div className="od-prod-pricing" style={{ textAlign: 'right' }}>
+                                            <div className="qty-badge">x {item.quantity}</div>
+                                            <span
+                                                className="price"
+                                                style={isItemCancelled ? { textDecoration: 'line-through', color: '#94a3b8' } : {}}
                                             >
-                                                <XCircle size={14} /> Cancel Item
-                                            </motion.button>
-                                        )}
+                                                PKR {(item.price_at_purchase * item.quantity).toLocaleString()}
+                                            </span>
+
+                                            {!isOrderCancelled && !isItemCancelled && !isPendingWhatsApp && !['dispatched', 'in_transit', 'out_for_delivery', 'delivered'].includes(currentStatusLower) && canShowItemCancelBtn && (
+                                                <motion.button
+                                                    whileHover={{ scale: 1.05, backgroundColor: '#fca5a5', color: '#7f1d1d' }}
+                                                    whileTap={{ scale: 0.95 }}
+                                                    onClick={() => { setSelectedItemId(item.id); setIsItemCancelModalOpen(true); }}
+                                                    style={{
+                                                        display: 'flex', alignItems: 'center', gap: '5px', marginTop: '10px',
+                                                        background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626',
+                                                        padding: '6px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer',
+                                                        transition: 'background 0.2s'
+                                                    }}
+                                                >
+                                                    <XCircle size={14} /> Cancel Item
+                                                </motion.button>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            )})}
+                                );
+                            })}
                         </div>
                     </div>
-                    
+
                     <div className="od-card">
-                        <div className="card-header"><BarChart2 size={20} className="icon-green"/><h3>Price Calculation</h3></div>
+                        <div className="card-header"><BarChart2 size={20} className="icon-green" /><h3>Price Calculation</h3></div>
                         <div className="od-summary">
-                            <div className="summary-row"><span>Product(s) Price</span><span>PKR {dbTotals.products.toLocaleString()}</span></div>
+                            <div className="summary-row"><span>Product(s) Price (Wholesale)</span><span>PKR {dbTotals.products.toLocaleString()}</span></div>
                             <div className="summary-row"><span>Delivery Fee</span><span>+ PKR {DB_DELIVERY_FEE.toLocaleString()}</span></div>
-                            {dbTotals.profit > 0 && (
-                                <div className="summary-row profit"><span>User (Reseller) Profit</span><span>+ PKR {dbTotals.profit.toLocaleString()}</span></div>
+                            {(dbTotals.profit > 0 || isResellerOrder) && (
+                                <div className="summary-row profit">
+                                    <span>Reseller Profit ({resellerBrand})</span>
+                                    <span>+ PKR {Math.round(dbTotals.profit).toLocaleString()}</span>
+                                </div>
                             )}
                             <div className="summary-row"><span>SJ10 Fee (Commission)</span><span>+ PKR {dbTotals.commission.toLocaleString()}</span></div>
                             <div className="summary-row total"><span>Customer Payable (Grand Total)</span><span>PKR {DB_GRAND_TOTAL.toLocaleString()}</span></div>
@@ -411,43 +422,39 @@ const OrderDetailsPage = () => {
                     </div>
                 </div>
 
-                {/* RIGHT: SHIPPING & DISPATCH */}
                 <div className="od-col-side">
-                    
-                    {/* SHIPPING DETAILS CARD */}
                     <div className="od-card shipping-card-container">
-                        <div className="card-header"><MapPin size={20} className="icon-purple"/><h3>Shipping Details</h3></div>
-                        
+                        <div className="card-header"><MapPin size={20} className="icon-purple" /><h3>Shipping Details</h3></div>
+
                         <div className={`shipping-content ${!showSensitiveDetails ? 'blurred' : ''}`}>
                             <div className="customer-info-box">
                                 <div className="info-line">
                                     <span className="copyable-wrapper">
-                                        <UserIcon size={16}/><strong>{order_details.customer_name}</strong>
+                                        <UserIcon size={16} /><strong>{order_details.customer_name}</strong>
                                     </span>
-                                    <button className="copy-icon-btn" onClick={() => handleCopy(order_details.customer_name, 'name')}>{copyState.name ? <CheckCircle size={14}/> : <Copy size={14}/>}</button>
+                                    <button className="copy-icon-btn" onClick={() => handleCopy(order_details.customer_name, 'name')}>{copyState.name ? <CheckCircle size={14} /> : <Copy size={14} />}</button>
                                 </div>
                                 <div className="info-line">
                                     <span className="copyable-wrapper">
                                         <span className="label">Phone:</span> {order_details.customer_phone}
                                     </span>
-                                    <button className="copy-icon-btn" onClick={() => handleCopy(order_details.customer_phone, 'phone')}>{copyState.phone ? <CheckCircle size={14}/> : <Copy size={14}/>}</button>
+                                    <button className="copy-icon-btn" onClick={() => handleCopy(order_details.customer_phone, 'phone')}>{copyState.phone ? <CheckCircle size={14} /> : <Copy size={14} />}</button>
                                 </div>
                                 <div className="info-line address">
                                     <span className="copyable-wrapper">
                                         <span className="label">Address:</span>
                                         <p>{order_details.customer_address}, {order_details.customer_city}</p>
                                     </span>
-                                    <button className="copy-icon-btn" onClick={() => handleCopy(`${order_details.customer_address}, ${order_details.customer_city}`, 'address')}>{copyState.address ? <CheckCircle size={14}/> : <Copy size={14}/>}</button>
+                                    <button className="copy-icon-btn" onClick={() => handleCopy(`${order_details.customer_address}, ${order_details.customer_city}`, 'address')}>{copyState.address ? <CheckCircle size={14} /> : <Copy size={14} />}</button>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Blurred Overlays */}
                         {isPendingWhatsApp && (
                             <div className="unconfirmed-shipping-overlay">
                                 <Clock size={26} color="#d97706" />
                                 <span>Awaiting WhatsApp Confirmation</span>
-                                <small>Address will be revealed once customer confirms order.</small>
+                                <small>Address will be revealed once {isResellerOrder ? 'reseller' : 'customer'} confirms order.</small>
                             </div>
                         )}
 
@@ -458,42 +465,40 @@ const OrderDetailsPage = () => {
                             </div>
                         )}
                     </div>
-                    
-                    {/* 🟢 DISPATCH FORM OR LOCKED DISPATCH STATE */}
+
                     {isPendingWhatsApp ? (
                         <div className="od-card dispatch-locked-card">
                             <div className="card-header">
-                                <Clock size={20} color="#d97706"/>
+                                <Clock size={20} color="#d97706" />
                                 <h3>Dispatch on Hold</h3>
                             </div>
                             <div className="unconfirmed-dispatch-notice">
-                                <p>Customer has not confirmed this order via WhatsApp yet. You will be able to book courier and dispatch once confirmed.</p>
+                                <p>Order confirmation via WhatsApp is still pending. You will be able to book courier and dispatch once confirmed.</p>
                             </div>
                         </div>
                     ) : isOrderProcessing && showSensitiveDetails && (
-                       <div className="od-card">
-                           <div className="card-header"><Truck size={20} className="icon-green"/><h3>Dispatch This Order</h3></div>
-                           <form onSubmit={handleDispatch} className="dispatch-form">
-                               <div className="form-input-group">
-                                   <label>Courier Service</label>
-                                   <CourierDropdown options={COURIER_LIST} selected={selectedCourier} onSelect={setSelectedCourier} />
-                               </div>
-                               <div className="form-input-group">
-                                   <label>Tracking Number</label>
-                                   <input type="text" placeholder={getCourierExample(selectedCourier?.code)} value={trackingNumber} onChange={handleTrackingNumberChange} required disabled={!selectedCourier} />
-                                   {trackingError && <p className="form-error">{trackingError}</p>}
-                               </div>
-                               <button type="submit" className="dispatch-submit-btn" disabled={isSubmitting || !selectedCourier || !!trackingError}>
-                                   {isSubmitting ? 'Dispatching...' : <><Package size={18}/> Confirm Dispatch</>}
-                               </button>
-                           </form>
-                       </div>
+                        <div className="od-card">
+                            <div className="card-header"><Truck size={20} className="icon-green" /><h3>Dispatch This Order</h3></div>
+                            <form onSubmit={handleDispatch} className="dispatch-form">
+                                <div className="form-input-group">
+                                    <label>Courier Service</label>
+                                    <CourierDropdown options={COURIER_LIST} selected={selectedCourier} onSelect={setSelectedCourier} />
+                                </div>
+                                <div className="form-input-group">
+                                    <label>Tracking Number</label>
+                                    <input type="text" placeholder={getCourierExample(selectedCourier?.code)} value={trackingNumber} onChange={handleTrackingNumberChange} required disabled={!selectedCourier} />
+                                    {trackingError && <p className="form-error">{trackingError}</p>}
+                                </div>
+                                <button type="submit" className="dispatch-submit-btn" disabled={isSubmitting || !selectedCourier || !!trackingError}>
+                                    {isSubmitting ? 'Dispatching...' : <><Package size={18} /> Confirm Dispatch</>}
+                                </button>
+                            </form>
+                        </div>
                     )}
-                    
-                    {/* TRACKING INFO (WHEN DISPATCHED) */}
+
                     {!isOrderProcessing && !isOrderCancelled && shipment_details.tracking_number && (
                         <div className="od-card">
-                           <div className="card-header"><Package size={20}/><h3>Tracking Information</h3></div>
+                            <div className="card-header"><Package size={20} /><h3>Tracking Information</h3></div>
                             <div className="tracking-display-modern">
                                 <div className="tracking-details-info">
                                     <div className="tracking-row-modern">
@@ -505,15 +510,15 @@ const OrderDetailsPage = () => {
                                         <div className="tracking-code-copyable">
                                             <code>{shipment_details.tracking_number}</code>
                                             <button className="copy-action-btn-modern" onClick={() => handleCopy(shipment_details.tracking_number, 'track-id')}>
-                                                {copyState['track-id'] ? <CheckCircle size={14}/> : <Copy size={14}/>}
+                                                {copyState['track-id'] ? <CheckCircle size={14} /> : <Copy size={14} />}
                                             </button>
                                         </div>
                                     </div>
                                 </div>
                                 {isTrackable && (
-                                   <button className="track-order-btn-detail" onClick={() => navigate(`/orders/track/${orderId}`)}>
-                                       <Truck size={16}/> Track Order
-                                   </button>
+                                    <button className="track-order-btn-detail" onClick={() => navigate(`/orders/track/${orderId}`)}>
+                                        <Truck size={16} /> Track Order
+                                    </button>
                                 )}
                             </div>
                         </div>
@@ -521,11 +526,10 @@ const OrderDetailsPage = () => {
                 </div>
             </div>
 
-            {/* 🟢 FULL ORDER CANCEL MODAL */}
             <AnimatePresence>
                 {isCancelModalOpen && (
                     <div className="cancel-modal-overlay" onClick={() => setIsCancelModalOpen(false)}>
-                        <motion.div 
+                        <motion.div
                             className="cancel-modal-box"
                             initial={{ scale: 0.9, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
@@ -544,13 +548,13 @@ const OrderDetailsPage = () => {
 
                             <form onSubmit={handleCancelOrderSubmit}>
                                 <p className="cancel-modal-desc">
-                                    Please select a reason for cancelling Order <strong>#{order_details.id.substring(0,8).toUpperCase()}</strong>. The customer will be informed via WhatsApp.
+                                    Please select a reason for cancelling Order <strong>#{order_details.id.substring(0, 8).toUpperCase()}</strong>. {isResellerOrder ? 'The Reseller will be informed via WhatsApp.' : 'The customer will be informed via WhatsApp.'}
                                 </p>
 
                                 <div className="form-input-group" style={{ marginBottom: '20px' }}>
                                     <label>Cancellation Reason *</label>
-                                    <select 
-                                        value={selectedReason} 
+                                    <select
+                                        value={selectedReason}
                                         onChange={e => setSelectedReason(e.target.value)}
                                         className="cancel-reason-select"
                                         required
@@ -562,19 +566,10 @@ const OrderDetailsPage = () => {
                                 </div>
 
                                 <div className="cancel-modal-actions">
-                                    <button 
-                                        type="button" 
-                                        className="btn-cancel-back" 
-                                        onClick={() => setIsCancelModalOpen(false)}
-                                        disabled={isCancelling}
-                                    >
+                                    <button type="button" className="btn-cancel-back" onClick={() => setIsCancelModalOpen(false)} disabled={isCancelling}>
                                         Go Back
                                     </button>
-                                    <button 
-                                        type="submit" 
-                                        className="btn-cancel-confirm"
-                                        disabled={isCancelling}
-                                    >
+                                    <button type="submit" className="btn-cancel-confirm" disabled={isCancelling}>
                                         {isCancelling ? 'Cancelling...' : 'Confirm Cancellation'}
                                     </button>
                                 </div>
@@ -584,11 +579,10 @@ const OrderDetailsPage = () => {
                 )}
             </AnimatePresence>
 
-            {/* 🟢 SINGLE ITEM CANCEL MODAL */}
             <AnimatePresence>
                 {isItemCancelModalOpen && (
                     <div className="cancel-modal-overlay" onClick={() => setIsItemCancelModalOpen(false)}>
-                        <motion.div 
+                        <motion.div
                             className="cancel-modal-box"
                             initial={{ scale: 0.9, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
@@ -605,7 +599,7 @@ const OrderDetailsPage = () => {
 
                             <form onSubmit={handleCancelItemSubmit}>
                                 <p className="cancel-modal-desc">
-                                    Please select a reason for cancelling this specific item. Its price will be automatically deducted from the customer's total bill.
+                                    Please select a reason for cancelling this specific item. Its price will be automatically deducted from the total bill.
                                 </p>
 
                                 <div className="form-input-group" style={{ marginBottom: '20px' }}>
@@ -625,12 +619,11 @@ const OrderDetailsPage = () => {
                 )}
             </AnimatePresence>
 
-            {/* PAYMENT MODAL (FOR DEBT UNLOCK) */}
-            {isPaymentModalOpen && ( 
-                <PaymentModal 
-                    amountDue={unpaid_commission || 0} 
-                    closeModal={() => setIsPaymentModalOpen(false)} 
-                /> 
+            {isPaymentModalOpen && (
+                <PaymentModal
+                    amountDue={unpaid_commission || 0}
+                    closeModal={() => setIsPaymentModalOpen(false)}
+                />
             )}
         </motion.div>
     );
