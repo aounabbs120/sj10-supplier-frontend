@@ -236,6 +236,7 @@ const OrderDetailsPage = () => {
 
     const DB_GRAND_TOTAL = parseFloat(order_details.total_price) || 0;
     const DB_DELIVERY_FEE = parseFloat(order_details.total_delivery_charge) || 0;
+    const DB_DISCOUNT = parseFloat(shipment_details.package_discount ?? order_details.discount_amount ?? 0) || 0;
     const cancellationReason = shipment_details.cancellation_reason || order_details.cancellation_reason;
 
     const activeItemsCount = order_items.filter(item => item.commission_status !== 'cancelled').length;
@@ -362,9 +363,17 @@ const OrderDetailsPage = () => {
                                                         </button>
                                                     )}
                                                 </div>
-                                                {Object.keys(options).length > 0 && Object.entries(options).map(([key, value]) => (
-                                                    <span key={key}>{key.charAt(0).toUpperCase() + key.slice(1)}: <strong>{String(value)}</strong></span>
-                                                ))}
+                                                {Object.keys(options).length > 0 && (
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
+                                                        {Object.entries(options)
+                                                            .filter(([key, value]) => !['variant_id', 'variant_image', 'variant_sku', 'image', 'profit', 'price', 'productId', 'commission', 'is_resell'].includes(key) && value !== null && value !== undefined && String(value).trim() !== '' && String(value) !== 'null')
+                                                            .map(([key, value]) => (
+                                                                <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, background: key === 'size' ? '#eff6ff' : '#f1f5f9', color: key === 'size' ? '#1d4ed8' : '#0f172a', padding: '3px 9px', borderRadius: '6px', border: key === 'size' ? '1px solid #bfdbfe' : '1px solid #cbd5e1' }}>
+                                                                    {key.charAt(0).toUpperCase() + key.slice(1)}: {String(value)}
+                                                                </span>
+                                                            ))}
+                                                    </div>
+                                                )}
                                             </div>
 
                                             {isItemCancelled && (
@@ -417,6 +426,12 @@ const OrderDetailsPage = () => {
                                 </div>
                             )}
                             <div className="summary-row"><span>SJ10 Fee (Commission)</span><span>+ PKR {dbTotals.commission.toLocaleString()}</span></div>
+                            {DB_DISCOUNT > 0 && (
+                                <div className="summary-row" style={{ color: '#dc2626' }}>
+                                    <span>Coupon Discount</span>
+                                    <span>- PKR {DB_DISCOUNT.toLocaleString()}</span>
+                                </div>
+                            )}
                             <div className="summary-row total"><span>Customer Payable (Grand Total)</span><span>PKR {DB_GRAND_TOTAL.toLocaleString()}</span></div>
                         </div>
                     </div>

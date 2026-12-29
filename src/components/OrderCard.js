@@ -52,6 +52,13 @@ const OrderCard = ({ order, isAccountLocked, unpaidAmount, isNew }) => {
     const mainItem = order_items[0];
     if (!mainItem) return null;
 
+    let mainOpts = {};
+    try {
+        mainOpts = typeof mainItem.options === 'string' ? JSON.parse(mainItem.options) : (mainItem.options || {});
+    } catch (_) { mainOpts = {}; }
+    const variantColor = mainOpts.color && mainOpts.color !== 'null' ? mainOpts.color : null;
+    const variantSize = mainOpts.size && mainOpts.size !== 'null' ? mainOpts.size : null;
+
     const isCardLocked = isAccountLocked && (shipment_details.current_status || '').toLowerCase() === 'processing';
     const product = mainItem.product_details || {};
     const finalPrice = order_details.total_price || 0;
@@ -110,6 +117,20 @@ const OrderCard = ({ order, isAccountLocked, unpaidAmount, isNew }) => {
                         <div className="product-info-col">
                             <h4 className="prod-title">{product.title || 'Product Not Found'}</h4>
                             <p className="prod-qty">Qty: {mainItem.quantity}{order_items.length > 1 ? ` (+${order_items.length - 1} more)` : ''}</p>
+                            {(variantColor || variantSize) && (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '5px' }}>
+                                    {variantColor && (
+                                        <span style={{ fontSize: '11px', fontWeight: 700, background: '#f1f5f9', color: '#334155', padding: '2px 8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                                            Color: {variantColor}
+                                        </span>
+                                    )}
+                                    {variantSize && (
+                                        <span style={{ fontSize: '11px', fontWeight: 700, background: '#eff6ff', color: '#1d4ed8', padding: '2px 8px', borderRadius: '6px', border: '1px solid #bfdbfe' }}>
+                                            Size: {variantSize}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
 
                             {isReseller && (
                                 <div className="reseller-info-tag">
