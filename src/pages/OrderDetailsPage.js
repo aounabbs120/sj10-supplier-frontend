@@ -221,9 +221,10 @@ const OrderDetailsPage = () => {
     if (error && !order) return <div className="error-state">{error}</div>;
     if (!order) return <div className="error-state">Order not found.</div>;
 
-    const { order_details = {}, order_items = [], shipment_details = {}, is_locked, unpaid_commission } = order;
+    const { order_details = {}, order_items = [], shipment_details = {}, is_locked, is_unverified_locked, unpaid_commission } = order;
     const isOrderNew = shipment_details.is_seen === 0;
     const isAccountLocked = is_locked || false;
+    const isUnverifiedLocked = is_unverified_locked === true;
 
     const isResellerOrder = order_details.is_reseller === true || order_details.is_reseller === 1;
     const resellerName = order_details.reseller_name || order_details.reseller_brand_name || 'Reseller Partner';
@@ -232,7 +233,7 @@ const OrderDetailsPage = () => {
     const currentStatusLower = (shipment_details.current_status || order_details.status || '').toLowerCase();
     const isOrderCancelled = currentStatusLower === 'cancelled' || currentStatusLower === 'auto_cancelled';
     const isOrderProcessing = currentStatusLower === 'processing' || currentStatusLower === 'pending_confirmation';
-    const showSensitiveDetails = (!isAccountLocked || !isOrderProcessing) && !isPendingWhatsApp;
+    const showSensitiveDetails = !isUnverifiedLocked && (!isAccountLocked || !isOrderProcessing) && !isPendingWhatsApp;
 
     const DB_GRAND_TOTAL = parseFloat(order_details.total_price) || 0;
     const DB_DELIVERY_FEE = parseFloat(order_details.total_delivery_charge) || 0;
@@ -293,7 +294,23 @@ const OrderDetailsPage = () => {
                     <h1>Order #{order_details.id.substring(0, 8).toUpperCase()}</h1>
                     {isOrderNew && <span className="new-tag-detail">NEW</span>}
 
-                    {isPendingWhatsApp ? (
+                    {isUnverifiedLocked ? (
+                        <div className="od-card dispatch-locked-card" style={{ borderLeft: '4px solid #d97706' }}>
+                            <div className="card-header">
+                                <Lock size={20} color="#d97706" />
+                                <h3>Verification Required</h3>
+                            </div>
+                            <div className="unconfirmed-dispatch-notice">
+                                <p>Customer phone, address and dispatch controls stay locked until your CNIC & Bank Proof are verified by SJ10 Admin.</p>
+                                <button
+                                    onClick={() => navigate('/verification-center')}
+                                    style={{ marginTop: 10, background: '#d97706', color: '#fff', border: 'none', padding: '10px 16px', borderRadius: 10, fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                    Go to Verification Center →
+                                </button>
+                            </div>
+                        </div>
+                    ) : isPendingWhatsApp ? (
                         <span className="status-badge-lg status-pending-wa">
                             <Clock size={13} style={{ display: 'inline', marginRight: 4 }} />
                             Awaiting Customer WhatsApp Reply
@@ -474,10 +491,18 @@ const OrderDetailsPage = () => {
                         )}
 
                         {!isPendingWhatsApp && !showSensitiveDetails && (
-                            <div className="unlock-overlay" onClick={() => setIsPaymentModalOpen(true)}>
-                                <Lock size={24} />
-                                <span>Unlock to View Address</span>
-                            </div>
+                            isUnverifiedLocked ? (
+                                <div className="unlock-overlay" onClick={() => navigate('/verification-center')}>
+                                    <Lock size={24} color="#d97706" />
+                                    <span style={{ color: '#92400e' }}>Verify CNIC & Bank Proof to Unlock</span>
+                                    <small style={{ color: '#b45309', fontSize: 11.5 }}>Tap to open Verification Center →</small>
+                                </div>
+                            ) : (
+                                <div className="unlock-overlay" onClick={() => setIsPaymentModalOpen(true)}>
+                                    <Lock size={24} />
+                                    <span>Unlock to View Address</span>
+                                </div>
+                            )
                         )}
                     </div>
 

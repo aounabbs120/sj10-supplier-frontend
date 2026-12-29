@@ -1,4 +1,5 @@
-// Step 1C: sj10-supplier-frontend — Variant Chips on OrderCard & OrderDetailsPage + Exact Coupon Discount Line
+// Step 3C: sj10-supplier-frontend
+// Shows "Verify CNIC & Bank Proof" overlay on Orders & OrderDetailsPage when backend sends is_unverified_locked = true!
 // Run inside: sj10-supplier-frontend -> node gg.cjs
 
 const fs = require('fs');
@@ -18,88 +19,86 @@ function patchFile(relPath, fn) {
 }
 
 console.log('====================================================');
-console.log('  STEP 1C: SUPPLIER REACT WEB (VARIANTS & TOTALS)');
+console.log('  STEP 3C: SUPPLIER WEB UNVERIFIED BLUR SHIELD');
 console.log('====================================================');
 
-// 1. OrderCard.js -> Show exact Color / Size variant pill!
+// 1. OrderCard.js -> Show Verify Account banner if is_unverified_locked
 patchFile('src/components/OrderCard.js', (s) => {
   s = s.replace(
-    `    const mainItem = order_items[0];
-    if (!mainItem) return null;`,
-    `    const mainItem = order_items[0];
-    if (!mainItem) return null;
-
-    let mainOpts = {};
-    try {
-        mainOpts = typeof mainItem.options === 'string' ? JSON.parse(mainItem.options) : (mainItem.options || {});
-    } catch (_) { mainOpts = {}; }
-    const variantColor = mainOpts.color && mainOpts.color !== 'null' ? mainOpts.color : null;
-    const variantSize = mainOpts.size && mainOpts.size !== 'null' ? mainOpts.size : null;`
+    "    const isCardLocked = isAccountLocked && (shipment_details.current_status || '').toLowerCase() === 'processing';",
+    `    const isUnverifiedLocked = order.is_unverified_locked === true;
+    const isCardLocked = isAccountLocked && (shipment_details.current_status || '').toLowerCase() === 'processing';`
   );
-
   s = s.replace(
-    `                            <p className="prod-qty">Qty: {mainItem.quantity}{order_items.length > 1 ? \` (+\${order_items.length - 1} more)\` : ''}</p>`,
-    `                            <p className="prod-qty">Qty: {mainItem.quantity}{order_items.length > 1 ? \` (+\${order_items.length - 1} more)\` : ''}</p>
-                            {(variantColor || variantSize) && (
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '5px' }}>
-                                    {variantColor && (
-                                        <span style={{ fontSize: '11px', fontWeight: 700, background: '#f1f5f9', color: '#334155', padding: '2px 8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                                            Color: {variantColor}
-                                        </span>
-                                    )}
-                                    {variantSize && (
-                                        <span style={{ fontSize: '11px', fontWeight: 700, background: '#eff6ff', color: '#1d4ed8', padding: '2px 8px', borderRadius: '6px', border: '1px solid #bfdbfe' }}>
-                                            Size: {variantSize}
-                                        </span>
-                                    )}
-                                </div>
-                            )}`
-  );
-
-  return s;
-});
-
-// 2. OrderDetailsPage.js -> Filter internal option keys + show clean variant pills + Coupon Discount row!
-patchFile('src/pages/OrderDetailsPage.js', (s) => {
-  s = s.replace(
-    `    const DB_GRAND_TOTAL = parseFloat(order_details.total_price) || 0;
-    const DB_DELIVERY_FEE = parseFloat(order_details.total_delivery_charge) || 0;`,
-    `    const DB_GRAND_TOTAL = parseFloat(order_details.total_price) || 0;
-    const DB_DELIVERY_FEE = parseFloat(order_details.total_delivery_charge) || 0;
-    const DB_DISCOUNT = parseFloat(shipment_details.package_discount ?? order_details.discount_amount ?? 0) || 0;`
-  );
-
-  s = s.replace(
-    `                                                {Object.keys(options).length > 0 && Object.entries(options).map(([key, value]) => (
-                                                    <span key={key}>{key.charAt(0).toUpperCase() + key.slice(1)}: <strong>{String(value)}</strong></span>
-                                                ))}`,
-    `                                                {Object.keys(options).length > 0 && (
-                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-                                                        {Object.entries(options)
-                                                            .filter(([key, value]) => !['variant_id', 'variant_image', 'variant_sku', 'image', 'profit', 'price', 'productId', 'commission', 'is_resell'].includes(key) && value !== null && value !== undefined && String(value).trim() !== '' && String(value) !== 'null')
-                                                            .map(([key, value]) => (
-                                                                <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, background: key === 'size' ? '#eff6ff' : '#f1f5f9', color: key === 'size' ? '#1d4ed8' : '#0f172a', padding: '3px 9px', borderRadius: '6px', border: key === 'size' ? '1px solid #bfdbfe' : '1px solid #cbd5e1' }}>
-                                                                    {key.charAt(0).toUpperCase() + key.slice(1)}: {String(value)}
-                                                                </span>
-                                                            ))}
-                                                    </div>
-                                                )}`
-  );
-
-  s = s.replace(
-    `                            <div className="summary-row"><span>SJ10 Fee (Commission)</span><span>+ PKR {dbTotals.commission.toLocaleString()}</span></div>
-                            <div className="summary-row total"><span>Customer Payable (Grand Total)</span><span>PKR {DB_GRAND_TOTAL.toLocaleString()}</span></div>`,
-    `                            <div className="summary-row"><span>SJ10 Fee (Commission)</span><span>+ PKR {dbTotals.commission.toLocaleString()}</span></div>
-                            {DB_DISCOUNT > 0 && (
-                                <div className="summary-row" style={{ color: '#dc2626' }}>
-                                    <span>Coupon Discount</span>
-                                    <span>- PKR {DB_DISCOUNT.toLocaleString()}</span>
+    `                            {cancellationReason && (`,
+    `                            {isUnverifiedLocked && (
+                                <div style={{ fontSize: '11px', color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', padding: '4px 8px', borderRadius: '6px', fontWeight: 700, marginTop: '5px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <Lock size={11} /> Customer details locked — Verify CNIC & Bank Proof
                                 </div>
                             )}
-                            <div className="summary-row total"><span>Customer Payable (Grand Total)</span><span>PKR {DB_GRAND_TOTAL.toLocaleString()}</span></div>`
+                            {cancellationReason && (`
   );
-
   return s;
 });
 
-console.log('\n✅ STEP 1C DONE! Rebuild / redeploy sj10-supplier-frontend.');
+// 2. OrderDetailsPage.js -> Blur Shipping Details & Lock Dispatch with "Verify Account" button!
+patchFile('src/pages/OrderDetailsPage.js', (s) => {
+  s = s.replace(
+    `    const { order_details = {}, order_items = [], shipment_details = {}, is_locked, unpaid_commission } = order;
+    const isOrderNew = shipment_details.is_seen === 0;
+    const isAccountLocked = is_locked || false;`,
+    `    const { order_details = {}, order_items = [], shipment_details = {}, is_locked, is_unverified_locked, unpaid_commission } = order;
+    const isOrderNew = shipment_details.is_seen === 0;
+    const isAccountLocked = is_locked || false;
+    const isUnverifiedLocked = is_unverified_locked === true;`
+  );
+  s = s.replace(
+    '    const showSensitiveDetails = (!isAccountLocked || !isOrderProcessing) && !isPendingWhatsApp;',
+    '    const showSensitiveDetails = !isUnverifiedLocked && (!isAccountLocked || !isOrderProcessing) && !isPendingWhatsApp;'
+  );
+  s = s.replace(
+    `                        {!isPendingWhatsApp && !showSensitiveDetails && (
+                            <div className="unlock-overlay" onClick={() => setIsPaymentModalOpen(true)}>
+                                <Lock size={24} />
+                                <span>Unlock to View Address</span>
+                            </div>
+                        )}`,
+    `                        {!isPendingWhatsApp && !showSensitiveDetails && (
+                            isUnverifiedLocked ? (
+                                <div className="unlock-overlay" onClick={() => navigate('/verification-center')}>
+                                    <Lock size={24} color="#d97706" />
+                                    <span style={{ color: '#92400e' }}>Verify CNIC & Bank Proof to Unlock</span>
+                                    <small style={{ color: '#b45309', fontSize: 11.5 }}>Tap to open Verification Center →</small>
+                                </div>
+                            ) : (
+                                <div className="unlock-overlay" onClick={() => setIsPaymentModalOpen(true)}>
+                                    <Lock size={24} />
+                                    <span>Unlock to View Address</span>
+                                </div>
+                            )
+                        )}`
+  );
+  s = s.replace(
+    `                    {isPendingWhatsApp ? (`,
+    `                    {isUnverifiedLocked ? (
+                        <div className="od-card dispatch-locked-card" style={{ borderLeft: '4px solid #d97706' }}>
+                            <div className="card-header">
+                                <Lock size={20} color="#d97706" />
+                                <h3>Verification Required</h3>
+                            </div>
+                            <div className="unconfirmed-dispatch-notice">
+                                <p>Customer phone, address and dispatch controls stay locked until your CNIC & Bank Proof are verified by SJ10 Admin.</p>
+                                <button
+                                    onClick={() => navigate('/verification-center')}
+                                    style={{ marginTop: 10, background: '#d97706', color: '#fff', border: 'none', padding: '10px 16px', borderRadius: 10, fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                    Go to Verification Center →
+                                </button>
+                            </div>
+                        </div>
+                    ) : isPendingWhatsApp ? (`
+  );
+  return s;
+});
+
+console.log('\n✅ STEP 3C DONE! Rebuild / redeploy sj10-supplier-frontend.');

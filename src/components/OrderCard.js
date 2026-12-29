@@ -59,6 +59,7 @@ const OrderCard = ({ order, isAccountLocked, unpaidAmount, isNew }) => {
     const variantColor = mainOpts.color && mainOpts.color !== 'null' ? mainOpts.color : null;
     const variantSize = mainOpts.size && mainOpts.size !== 'null' ? mainOpts.size : null;
 
+    const isUnverifiedLocked = order.is_unverified_locked === true;
     const isCardLocked = isAccountLocked && (shipment_details.current_status || '').toLowerCase() === 'processing';
     const product = mainItem.product_details || {};
     const finalPrice = order_details.total_price || 0;
@@ -138,6 +139,11 @@ const OrderCard = ({ order, isAccountLocked, unpaidAmount, isNew }) => {
                                 </div>
                             )}
 
+                            {isUnverifiedLocked && (
+                                <div style={{ fontSize: '11px', color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', padding: '4px 8px', borderRadius: '6px', fontWeight: 700, marginTop: '5px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <Lock size={11} /> Customer details locked — Verify CNIC & Bank Proof
+                                </div>
+                            )}
                             {cancellationReason && (
                                 <div style={{ fontSize: '11px', color: '#dc2626', fontWeight: 600, marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                     <AlertCircle size={12} /> Reason: {cancellationReason}
