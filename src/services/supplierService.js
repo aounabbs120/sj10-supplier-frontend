@@ -86,6 +86,15 @@ const supplierService = {
     // supplierService.js ke andar:
 cancelOrderBySupplier: async (orderId, reason) => (await api.put(`/orders/${orderId}/cancel`, { reason })).data,
 cancelSingleItem: async (orderId, itemId, reason) => (await api.put(`/orders/${orderId}/items/${itemId}/cancel`, { reason })).data,
+    // 🟢 Trax (Sonic) Auto-Dispatch APIs
+    bookTraxShipment: async (shipmentId, payload) => (await api.post(`/orders/trax/book/${shipmentId}`, payload)).data,
+    cancelTraxShipment: async (shipmentId, reason) => (await api.post(`/orders/trax/cancel/${shipmentId}`, { reason })).data,
+    getTraxCharges: async (shipmentId) => (await api.get(`/orders/trax/charges/${shipmentId}`)).data,
+    downloadTraxAirWaybill: async (shipmentId) => {
+        const res = await api.get(`/orders/trax/air-waybill/${shipmentId}`, { responseType: 'blob' });
+        const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        window.open(url, '_blank', 'noopener,noreferrer');
+    },
 };
 
 export default supplierService;
